@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyMail — почта по номеру телефона</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">📬</text></svg>'>
+</head>
+<body>
+
+<!-- ===== ЭКРАН ВХОДА / РЕГИСТРАЦИИ ===== -->
+<div id="authScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <div class="logo">📬 <b>MyMail</b></div>
+    <p class="tagline">Почта по номеру телефона. Бесплатно.</p>
+
+    <div class="tabs auth-tabs">
+      <button class="tab-btn active" data-auth-tab="login">Вход</button>
+      <button class="tab-btn" data-auth-tab="register">Регистрация</button>
+    </div>
+
+    <!-- Вход -->
+    <form id="loginForm" class="auth-form">
+      <label>Номер телефона
+        <input type="tel" id="loginPhone" placeholder="+7 900 123-45-67" autocomplete="tel" required>
+      </label>
+      <label>Пароль
+        <input type="password" id="loginPassword" placeholder="••••••" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="btn primary full">Войти</button>
+      <p class="hint">Ещё нет аккаунта? Перейдите на вкладку «Регистрация».</p>
+    </form>
+
+    <!-- Регистрация -->
+    <form id="registerForm" class="auth-form hidden">
+      <label>Номер телефона
+        <input type="tel" id="regPhone" placeholder="+7 900 123-45-67" autocomplete="tel" required>
+      </label>
+      <div id="regStep2" class="hidden">
+        <label>Ваше имя
+          <input type="text" id="regName" placeholder="Иван Петров" maxlength="60" required>
+        </label>
+        <label>Название почты (до @)
+          <span class="input-group">
+            <input type="text" id="regEmail" placeholder="ivan" pattern="[a-z0-9._-]{3,30}" title="Латиница, цифры, точка, дефис, подчёркивание; 3–30 символов" required>
+            <span class="suffix">@mymail.app</span>
+          </span>
+        </label>
+      </div>
+      <label>Пароль
+        <input type="password" id="regPassword" placeholder="Минимум 6 символов" minlength="6" autocomplete="new-password" required>
+      </label>
+      <div id="codeSection" class="code-section hidden">
+        <p>Мы отправили код подтверждения на <b id="codeSentTo"></b></p>
+        <div class="demo-code" id="demoCodeBox">
+          ⚠️ Демо-режим (без сервера). Ваш код: <b id="demoCode"></b>
+        </div>
+        <label>Код из SMS
+          <input type="text" id="regCode" inputmode="numeric" maxlength="4" placeholder="4 цифры" autocomplete="one-time-code">
+        </label>
+      </div>
+      <button type="submit" id="regBtn" class="btn primary full">Получить код</button>
+      <p class="hint">Данные хранятся только в этом браузере (localStorage).</p>
+    </form>
+  </div>
+</div>
+
+<!-- ===== ОСНОВНОЕ ПРИЛОЖЕНИЕ ===== -->
+<div id="app" class="app hidden">
+
+  <!-- Шапка -->
+  <header class="topbar">
+    <div class="logo small">📬 MyMail</div>
+    <div class="search-box">
+      <input type="search" id="searchInput" placeholder="Поиск по письмам…">
+    </div>
+    <button id="profileBtn" class="avatar-btn" title="Профиль">
+      <span id="avatarLetter">?</span>
+    </button>
+  </header>
+
+  <!-- Боковая панель -->
+  <aside class="sidebar" id="sidebar">
+    <button id="composeBtn" class="btn primary compose">✏️ Написать</button>
+    <nav class="folders">
+      <button class="folder active" data-folder="inbox">📥 Входящие <span class="badge" id="inboxBadge"></span></button>
+      <button class="folder" data-folder="sent">📤 Отправленные</button>
+      <button class="folder" data-folder="drafts">📝 Черновики</button>
+      <button class="folder" data-folder="archive">📦 Архив</button>
+      <button class="folder" data-folder="trash">🗑 Корзина</button>
+    </nav>
+    <div class="storage">
+      <div class="storage-bar"><div id="storageFill"></div></div>
+      <small id="storageText"></small>
+    </div>
+  </aside>
+
+  <!-- Список писем -->
+  <section class="list-pane" id="listPane">
+    <div class="list-header">
+      <h2 id="folderTitle">Входящие</h2>
+      <button id="refreshBtn" class="icon-btn" title="Обновить">⟳</button>
+    </div>
+    <div id="mailList" class="mail-list"></div>
+  </section>
+
+  <!-- Просмотр / написание письма -->
+  <section class="detail-pane" id="detailPane">
+    <div class="detail-empty" id="detailEmpty">
+      <div class="big-icon">📨</div>
+      <p>Выберите письмо слева или нажмите «Написать»</p>
+    </div>
+    <div id="mailView" class="hidden"></div>
+
+    <!-- Форма написания -->
+    <form id="composeForm" class="compose-form hidden">
+      <div class="compose-head">
+        <h2 id="composeTitle">Новое письмо</h2>
+        <button type="button" id="closeCompose" class="icon-btn">✕</button>
+      </div>
+      <input type="hidden" id="replyToId">
+      <label class="field-row"><span>Кому:</span><input type="text" id="cTo" placeholder="name@mymail.app или +79001234567" required></label>
+      <label class="field-row"><span>Тема:</span><input type="text" id="cSubject" placeholder="Тема письма"></label>
+      <textarea id="cBody" placeholder="Текст письма…" rows="12"></textarea>
+      <div class="compose-actions">
+        <button type="submit" class="btn primary">📤 Отправить</button>
+        <button type="button" id="draftBtn" class="btn ghost">💾 Сохранить черновик</button>
+        <span id="composeStatus" class="compose-status"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- Модалка профиля -->
+  <div id="profileModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Профиль</h2>
+        <button id="closeProfile" class="icon-btn">✕</button>
+      </div>
+      <div class="profile-body">
+        <div class="profile-avatar" id="pAvatar">?</div>
+        <div class="profile-name" id="pName"></div>
+        <div class="profile-email" id="pEmail"></div>
+        <div class="profile-phone" id="pPhone"></div>
+        <dl class="profile-stats">
+          <div><dt>Писем всего</dt><dd id="statTotal">0</dd></div>
+          <div><dt>Непрочитанных</dt><dd id="statUnread">0</dd></div>
+          <div><dt>Отправлено</dt><dd id="statSent">0</dd></div>
+        </dl>
+        <div class="profile-actions">
+          <button id="changeNameBtn" class="btn ghost small">✏️ Изменить имя</button>
+          <button id="addDemoBtn" class="btn ghost small">🧪 Тестовые письма</button>
+          <button id="clearAllBtn" class="btn danger small">🗑 Очистить почту</button>
+          <button id="logoutBtn" class="btn danger small">🚪 Выйти</button>
+        </div>
+        <p class="hint">ⓘ Это демо-почта: письма хранятся локально в браузере (localStorage) и пересылаются между аккаунтами на этом устройстве. Реальная отправка наружу требует почтового сервера (SMTP/IMAP).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Уведомления -->
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
